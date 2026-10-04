@@ -1,0 +1,165 @@
+@page "/"
+@using LpgMonitor.Client.Models
+@using LpgMonitor.Client.Services
+@inject DashboardApi DashboardApi
+
+<PageTitle>LPG Watch — Monitor</PageTitle>
+
+<div class="shell">
+    <aside class="sidebar">
+        <a class="brand" href="#overview" aria-label="LPG Watch home">
+            <span class="brand-mark" aria-hidden="true">◈</span>
+            <span><strong>LPG WATCH</strong><small>HOME MONITOR</small></span>
+        </a>
+        <div class="nav-label">WORKSPACE</div>
+        <nav class="nav-links" aria-label="Main navigation">
+            <a class="selected" href="#overview"><span>▦</span> Overview</a>
+            <a href="#devices"><span>▤</span> Devices</a>
+            <a href="#activity"><span>⌁</span> Activity</a>
+        </nav>
+        <div class="sidebar-bottom">
+            <div class="sidebar-card">
+                <div class="sidebar-status"><i></i> Prototype workspace</div>
+                <p>Sample readings appear here until your ESP32 sensor pod is connected.</p>
+            </div>
+            <small class="sidebar-caption">LPG Watch · Student project</small>
+        </div>
+    </aside>
+
+    <main class="content" id="overview">
+        <header class="page-header">
+            <div>
+                <div class="eyebrow">DEVICE OVERVIEW</div>
+                <h1>LPG monitor</h1>
+                <p class="subtitle">A quick look at your sensor pod and display hub.</p>
+            </div>
+            <div class="header-tools">
+                <span class="connection-pill"><i></i>@(_backendConnected ? "JAVA API · H2" : "DEMO DATA")</span>
+                <span class="avatar">LP</span>
+            </div>
+        </header>
+
+        @if (_testMode)
+        {
+            <div class="alert-banner" role="status" aria-live="polite">
+                <span class="alert-icon">!</span>
+                <span><strong>Demo alert state</strong><small>This is only a screen simulation. No sensor or alarm hardware is activated.</small></span>
+            </div>
+        }
+
+        <section class="top-grid" aria-label="Current monitor status">
+            <article class="card reading-card">
+                <div class="card-topline"><span class="card-kicker">CURRENT LPG READING</span><span class="sample-badge">@(_testMode || _snapshot.DemoData ? "SAMPLE READING" : "DEVICE READING")</span></div>
+                <div class="reading-content">
+                    <div>
+                        <div class="ppm-line"><strong class="ppm-value">@DisplayedPpm.ToString("N0")</strong><span>ppm</span></div>
+                        <div class="reading-state @(_testMode ? "warning" : "")">@ReadingState</div>
+                        <p class="reading-note">@ReadingNote</p>
+                    </div>
+                    <svg class="gauge" viewBox="0 0 200 126" role="img" aria-label="Illustrative LPG level gauge">
+                        <path class="gauge-track" d="M20 105 A80 80 0 0 1 180 105" />
+                        <path class="gauge-fill @(_testMode ? "gauge-warning" : "")" d="M20 105 A80 80 0 0 1 180 105" />
+                        <text x="20" y="123" class="gauge-label">LOW</text><text x="153" y="123" class="gauge-label">HIGH</text>
+                        <text x="100" y="94" text-anchor="middle" class="gauge-value">@(_testMode ? "DEMO ALERT" : "SAMPLE")</text>
+                    </svg>
+                </div>
+                <div class="threshold-row">
+                    <span>Example alert point <strong>@_snapshot.AlertThresholdPpm.ToString("N0") ppm</strong></span>
+                    <div class="range"><i class="range-marker @(_testMode ? "marker-warning" : "")"></i></div>
+                </div>
+            </article>
+
+            <div class="status-stack">
+                <article class="card device-card" id="devices">
+                    <div class="card-title"><h2>Device status</h2><span class="small-link">2 units</span></div>
+                    <div class="device-row">
+                        <div class="device-icon">⌁</div>
+                        <div class="device-copy"><strong>Sensor pod</strong><small>MQ sensor · Wi-Fi</small></div>
+                        <span class="device-state"><i></i>@SensorStatus</span>
+                    </div>
+                    <div class="device-row">
+                        <div class="device-icon">▤</div>
+                        <div class="device-copy"><strong>Display hub</strong><small>OLED · LEDs · buzzer</small></div>
+                        <span class="device-state"><i></i>@_snapshot.DisplayHubStatus</span>
+                    </div>
+                    <p class="muted-note">@(_backendConnected ? "Status provided by the Java service." : "Connection status is sample data.")</p>
+                </article>
+                <div class="wifi-card">
+                    <span class="wifi-icon" aria-hidden="true">)))</span>
+                    <span><strong>Wireless link</strong><small>Sensor pod → display hub<br />Wi-Fi · prototype connection</small></span>
+                </div>
+            </div>
+        </section>
+
+        <section class="bottom-grid" aria-label="Reading history and activity">
+            <article class="card chart-card">
+                <div class="card-title chart-heading"><span><h2>Reading history</h2><small>Sample values over the last 24 hours</small></span><span class="legend"><i></i>LPG level</span></div>
+                <svg class="chart" viewBox="0 0 600 145" preserveAspectRatio="none" role="img" aria-label="Sample gas-reading trend">
+                    <path class="chart-grid" d="M30 22H598M30 52H598M30 82H598M30 112H598" />
+                    <text x="1" y="25" class="axis-label">600</text><text x="1" y="55" class="axis-label">400</text><text x="1" y="85" class="axis-label">200</text><text x="10" y="115" class="axis-label">0</text>
+                    <polyline class="chart-line" points="@ChartPoints" />
+                    <text x="30" y="140" class="axis-label">24h ago</text><text x="275" y="140" class="axis-label">12h ago</text><text x="565" y="140" class="axis-label">Now</text>
+                </svg>
+                <p class="chart-footnote">Readings are illustrative; calibrate the alert point for your sensor and firmware.</p>
+            </article>
+            <article class="card activity-card" id="activity">
+                <div class="card-title"><h2>Recent activity</h2><span class="sample-badge">DEMO</span></div>
+                <ul class="activity-list">
+                    <li><span class="activity-icon">✓</span><span><strong>@(_testMode ? "Demo alert displayed" : "Sample reading in normal range")</strong><small>@(_testMode ? "Just now · screen only" : "Just now · sample data")</small></span></li>
+                    <li><span class="activity-icon">⌁</span><span><strong>Wi-Fi link shown as connected</strong><small>@(_backendConnected ? "Java service · demo status" : "Sample status")</small></span></li>
+                </ul>
+                <button class="test-button @(_testMode ? "reset-button" : "")" @onclick="ToggleAlertTest">@(_testMode ? "Reset demo" : "Run alert test")</button>
+            </article>
+        </section>
+
+        <footer class="page-footer">
+            <span><strong>Prototype dashboard.</strong> @FooterStatus</span>
+            <span>Use a certified LPG alarm for real-world protection.</span>
+        </footer>
+    </main>
+</div>
+
+@code {
+    private DashboardSnapshot _snapshot = DashboardSnapshot.CreateDemo();
+    private bool _backendConnected;
+    private bool _testMode;
+
+    private int DisplayedPpm => _testMode ? Math.Max(_snapshot.CurrentReadingPpm, _snapshot.AlertThresholdPpm + 240) : _snapshot.CurrentReadingPpm;
+    private string ReadingState => _testMode ? "Elevated · demo" : "Sample level";
+    private string ReadingNote => _testMode ? "Simulated value above the example alert point." : "No elevated reading in this demo.";
+    private string SensorStatus => _backendConnected ? _snapshot.SensorPodStatus : "Local sample";
+    private string FooterStatus => _backendConnected ? "Dashboard is connected to the Java API and H2 demo database." : "Readings are simulated; the page is not connected to detector hardware.";
+    private string ChartPoints => MakeChartPoints(_snapshot.History);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _snapshot = await DashboardApi.GetDashboardAsync();
+            _backendConnected = true;
+        }
+        catch (HttpRequestException)
+        {
+            _snapshot = DashboardSnapshot.CreateDemo();
+        }
+        catch (TaskCanceledException)
+        {
+            _snapshot = DashboardSnapshot.CreateDemo();
+        }
+    }
+
+    private void ToggleAlertTest() => _testMode = !_testMode;
+
+    private static string MakeChartPoints(IReadOnlyList<ReadingSample> history)
+    {
+        if (history.Count == 0) return "30,100 598,100";
+        var max = Math.Max(600, history.Max(item => item.GasPpm));
+        var lastIndex = Math.Max(1, history.Count - 1);
+        return string.Join(" ", history.Select((item, index) =>
+        {
+            var x = 30 + (568d * index / lastIndex);
+            var y = 112 - (82d * Math.Clamp(item.GasPpm / (double)max, 0, 1));
+            return $"{x:0.0},{y:0.0}";
+        }));
+    }
+}
