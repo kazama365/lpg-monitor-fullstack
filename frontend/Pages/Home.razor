@@ -9,7 +9,7 @@
 <div class="shell">
     <aside class="sidebar">
         <a class="brand" href="#overview" aria-label="LPG Watch home">
-            <span class="brand-mark" aria-hidden="true">◈</span>
+            <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.2C9.4 7.2 6.5 10 6.5 13.8a5.5 5.5 0 0 0 11 0c0-3.8-2.9-6.6-5.5-10.6Z" /></svg></span>
             <span><strong>LPG WATCH</strong><small>HOME MONITOR</small></span>
         </a>
 
@@ -33,7 +33,7 @@
         <header class="page-header">
             <div>
                 <div class="eyebrow">DEVICE OVERVIEW</div>
-                <h1>LPG monitor</h1>
+                <h1>LPG MONITOR</h1>
                 <p class="subtitle">Live sensor dashboard · refreshes every 0.5 seconds</p>
             </div>
             <div class="header-tools">
@@ -64,26 +64,38 @@
 
                 <div class="reading-content">
                     <div>
-                        <div class="ppm-line">
-                            <strong class="ppm-value">@DisplayedValue.ToString("N0")</strong>
+                        <div class="value-line">
+                            <strong class="value-number">@DisplayedValue.ToString("N0")</strong>
                             <span>@ReadingUnit</span>
                         </div>
                         <div class="reading-state @(_testMode ? "warning" : "")">@ReadingState</div>
                         <p class="reading-note">@ReadingNote</p>
                     </div>
 
-                    <svg class="gauge" viewBox="0 0 200 126" role="img" aria-label="Illustrative sensor value gauge">
+                    <svg class="gauge" viewBox="0 0 200 126" role="img" aria-label="Illustrative raw sensor count gauge">
                         <path class="gauge-track" d="M20 105 A80 80 0 0 1 180 105" />
-                        <path class="gauge-fill @(_testMode ? "gauge-warning" : "")" d="M20 105 A80 80 0 0 1 180 105" />
+                        <path class="gauge-fill @(_testMode ? "gauge-warning" : "")" style="@GaugeDashOffsetStyle" d="M20 105 A80 80 0 0 1 180 105" />
                         <text x="20" y="123" class="gauge-label">LOW</text>
                         <text x="153" y="123" class="gauge-label">HIGH</text>
                         <text x="100" y="94" text-anchor="middle" class="gauge-value">@GaugeLabel</text>
                     </svg>
                 </div>
 
+                <div class="reading-stats" aria-label="Recent raw sensor count summary">
+                    <div><small>Recent low</small><strong>@RecentLow.ToString("N0")</strong></div>
+                    <div><small>Average</small><strong>@AverageReading.ToString("N0")</strong></div>
+                    <div><small>Recent high</small><strong>@RecentHigh.ToString("N0")</strong></div>
+                </div>
+
                 <div class="threshold-row">
-                    <span>Sensor calibration <strong>required before using ppm thresholds</strong></span>
-                    <div class="range"><i class="range-marker @(_testMode ? "marker-warning" : "")"></i></div>
+                    <div class="range-wrap">
+                        <div class="range" aria-hidden="true"><i class="range-marker @(_testMode ? "marker-warning" : "")" style="@GaugeMarkerStyle"></i></div>
+                        <div class="range-caption"><span>0</span><span>Recent range · not calibrated ppm</span><span>@ChartMax.ToString("N0")</span></div>
+                    </div>
+                </div>
+                <div class="calibration-note" role="note">
+                    <span class="alert-icon">!</span>
+                    <span><strong>Calibration required.</strong> These are raw sensor counts, not gas concentrations. Do not treat them as ppm or safety measurements.</span>
                 </div>
             </article>
 
@@ -116,11 +128,10 @@
                 </article>
 
                 <div class="wifi-card">
-                    <span class="wifi-icon" aria-hidden="true">)))</span>
-                    <span>
-                        <strong>Wireless link</strong>
-                        <small>Sensor pod → alert hub: ESP-NOW<br />Alert hub → website: Wi-Fi</small>
-                    </span>
+                    <strong class="flow-title">Wireless link</strong>
+                    <div class="wireless-flow" aria-label="Sensor pod connects to alert hub over ESP-NOW, and the alert hub connects to the website over Wi-Fi">
+                        <span>Sensor<br />pod</span><i>ESP-NOW</i><span>Alert<br />hub</span><i>Wi-Fi</i><span>Website</span>
+                    </div>
                 </div>
             </div>
         </section>
@@ -141,6 +152,7 @@
                     <text x="1" y="55" class="axis-label">@ChartUpperMiddleLabel</text>
                     <text x="1" y="85" class="axis-label">@ChartLowerMiddleLabel</text>
                     <text x="10" y="115" class="axis-label">0</text>
+                    <polygon class="chart-area" points="@ChartAreaPoints" />
                     <polyline class="chart-line" points="@ChartPoints" />
                     <text x="30" y="140" class="axis-label">Oldest</text>
                     <text x="565" y="140" class="axis-label">Newest</text>
@@ -197,7 +209,7 @@
             ? Math.Max(_snapshot.CurrentReadingPpm, _snapshot.AlertThresholdPpm + 240)
             : _snapshot.CurrentReadingPpm;
 
-    private string ReadingUnit => _snapshot.DemoData ? "ppm · demo" : "raw ADC count";
+    private string ReadingUnit => _snapshot.DemoData ? "sample count" : "raw ADC count";
 
     private string ReadingBadge =>
         _testMode || _snapshot.DemoData ? "SAMPLE READING" : "LIVE DEVICE DATA";
@@ -272,10 +284,28 @@
         }
     }
 
+    private double RecentLow => _snapshot.History.Count == 0
+        ? _snapshot.CurrentReadingPpm
+        : _snapshot.History.Min(item => item.GasPpm);
+
+    private double RecentHigh => _snapshot.History.Count == 0
+        ? _snapshot.CurrentReadingPpm
+        : _snapshot.History.Max(item => item.GasPpm);
+
+    private double AverageReading => _snapshot.History.Count == 0
+        ? _snapshot.CurrentReadingPpm
+        : _snapshot.History.Average(item => item.GasPpm);
+
+    private double GaugePercent => Math.Clamp(DisplayedValue / (double)ChartMax * 100, 0, 100);
+    private double GaugeDashOffset => 251.2 * (1 - GaugePercent / 100);
+    private string GaugeDashOffsetStyle => $"stroke-dashoffset:{GaugeDashOffset.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}";
+    private string GaugeMarkerStyle => $"left:{GaugePercent.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}%";
+
     private string ChartTopLabel => ChartMax.ToString("0");
     private string ChartUpperMiddleLabel => (ChartMax * 2 / 3).ToString("0");
     private string ChartLowerMiddleLabel => (ChartMax / 3).ToString("0");
     private string ChartPoints => MakeChartPoints(_snapshot.History, _snapshot.DemoData);
+    private string ChartAreaPoints => $"30,112 {ChartPoints} 598,112";
 
     private string ActivityTitle =>
         _testMode
