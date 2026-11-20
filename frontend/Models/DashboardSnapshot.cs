@@ -8,6 +8,9 @@ public sealed class DashboardSnapshot
     public string SensorPodStatus { get; set; } = "Demo online";
     public string DisplayHubStatus { get; set; } = "Demo online";
     public DateTimeOffset? LastUpdatedUtc { get; set; }
+    public double? TemperatureC { get; set; }
+    public double? HumidityPct { get; set; }
+    public DateTimeOffset? EnvironmentSampledAtUtc { get; set; }
     public List<ReadingSample> History { get; set; } = [];
 
     public static DashboardSnapshot CreateDemo()
