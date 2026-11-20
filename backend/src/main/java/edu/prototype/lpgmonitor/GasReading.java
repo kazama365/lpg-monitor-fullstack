@@ -21,6 +21,10 @@ public class GasReading {
     @Column(nullable = false)
     private int gasPpm;
 
+    private Double temperatureC;
+    private Double humidityPct;
+    private Instant environmentSampledAtUtc;
+
     @Column(nullable = false)
     private Instant recordedAtUtc;
 
@@ -30,15 +34,26 @@ public class GasReading {
     protected GasReading() { }
 
     public GasReading(String deviceId, int gasPpm, Instant recordedAtUtc, String source) {
+        this(deviceId, gasPpm, recordedAtUtc, source, null, null, null);
+    }
+
+    public GasReading(String deviceId, int gasPpm, Instant recordedAtUtc, String source,
+                      Double temperatureC, Double humidityPct, Instant environmentSampledAtUtc) {
         this.deviceId = deviceId;
         this.gasPpm = gasPpm;
         this.recordedAtUtc = recordedAtUtc;
         this.source = source;
+        this.temperatureC = temperatureC;
+        this.humidityPct = humidityPct;
+        this.environmentSampledAtUtc = environmentSampledAtUtc;
     }
 
     public Long getId() { return id; }
     public String getDeviceId() { return deviceId; }
     public int getGasPpm() { return gasPpm; }
+    public Double getTemperatureC() { return temperatureC; }
+    public Double getHumidityPct() { return humidityPct; }
+    public Instant getEnvironmentSampledAtUtc() { return environmentSampledAtUtc; }
     public Instant getRecordedAtUtc() { return recordedAtUtc; }
     public String getSource() { return source; }
     public boolean isDemo() { return "DEMO".equals(source); }
