@@ -16,6 +16,7 @@
         <div class="nav-label">WORKSPACE</div>
         <nav class="nav-links" aria-label="Main navigation">
             <a class="selected" href="#overview"><span>▦</span> Overview</a>
+            <a href="#environment"><span aria-hidden="true">◉</span> Environment</a>
             <a href="#devices"><span>▤</span> Devices</a>
             <a href="#activity"><span>⌁</span> Activity</a>
         </nav>
@@ -40,7 +41,6 @@
                 <span class="connection-pill">
                     <i></i>@(_backendConnected ? "JAVA API · H2" : "DEMO DATA")
                 </span>
-                <span class="avatar">LP</span>
             </div>
         </header>
 
@@ -136,6 +136,27 @@
             </div>
         </section>
 
+        <section class="environment" id="environment" aria-labelledby="environment-title">
+            <div class="environment-heading">
+                <h2 id="environment-title">Temperature &amp; humidity</h2>
+                <span class="environment-status @(EnvironmentIsFresh ? "is-fresh" : "")">@EnvironmentStatus</span>
+            </div>
+            <dl class="environment-grid">
+                <div class="card environment-card temperature-card">
+                    <dt>Temperature</dt>
+                    <dd>@FormatEnvironmentValue(_snapshot.TemperatureC) <span>°C</span></dd>
+                </div>
+                <div class="card environment-card humidity-card">
+                    <dt>Relative humidity</dt>
+                    <dd>@FormatEnvironmentValue(_snapshot.HumidityPct) <span>% RH</span></dd>
+                </div>
+            </dl>
+            @if (HasEnvironmentSample)
+            {
+                <p class="environment-time">DHT22 · sampled <time datetime="@(_snapshot.EnvironmentSampledAtUtc?.ToString("O"))">@(_snapshot.EnvironmentSampledAtUtc?.ToLocalTime().ToString("MMM d, HH:mm:ss"))</time></p>
+            }
+        </section>
+
         <section class="bottom-grid" aria-label="Reading history and activity">
             <article class="card chart-card">
                 <div class="card-title chart-heading">
@@ -203,6 +224,21 @@
     private bool _backendConnected;
     private bool _testMode;
     private CancellationTokenSource? _refreshCancellation;
+
+    private bool HasEnvironmentSample => !_snapshot.DemoData &&
+        _snapshot.TemperatureC.HasValue && _snapshot.HumidityPct.HasValue &&
+        _snapshot.EnvironmentSampledAtUtc.HasValue;
+
+    private bool EnvironmentIsFresh => _backendConnected && HasEnvironmentSample &&
+        _snapshot.EnvironmentSampledAtUtc is { } sampledAt &&
+        DateTimeOffset.UtcNow - sampledAt < TimeSpan.FromSeconds(15);
+
+    private string EnvironmentStatus => !_backendConnected ? "API unavailable"
+        : !HasEnvironmentSample ? "Waiting for DHT22"
+        : EnvironmentIsFresh ? "Live · DHT22" : "Last reading · stale";
+
+    private string FormatEnvironmentValue(double? value) =>
+        HasEnvironmentSample ? value?.ToString("0.0") ?? "—" : "—";
 
     private int DisplayedValue =>
         _testMode
