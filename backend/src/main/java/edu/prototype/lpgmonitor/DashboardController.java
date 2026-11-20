@@ -57,6 +57,9 @@ public class DashboardController {
                 sensorStatus,
                 "Demo status",
                 latest.map(GasReading::getRecordedAtUtc).orElse(null),
+                latest.map(GasReading::getTemperatureC).orElse(null),
+                latest.map(GasReading::getHumidityPct).orElse(null),
+                latest.map(GasReading::getEnvironmentSampledAtUtc).orElse(null),
                 historyPoints);
     }
 
@@ -65,7 +68,7 @@ public class DashboardController {
         int safeLimit = Math.max(1, Math.min(limit, 1000));
         return readings.findTop1000ByOrderByRecordedAtUtcDesc().stream()
                 .limit(safeLimit)
-                .map(item -> new ReadingResponse(item.getId(), item.getDeviceId(), item.getGasPpm(), item.getRecordedAtUtc(), item.getSource()))
+                .map(DashboardController::toReadingResponse)
                 .toList();
     }
 
@@ -84,9 +87,29 @@ public class DashboardController {
                 ? "sensor-pod"
                 : request.deviceId().trim();
         Instant recordedAt = request.recordedAtUtc() == null ? Instant.now() : request.recordedAtUtc();
-        GasReading saved = readings.save(new GasReading(deviceId, request.gasPpm(), recordedAt, "DEVICE"));
-        return ResponseEntity.status(HttpStatus.CREATED).body(
-                new ReadingResponse(saved.getId(), saved.getDeviceId(), saved.getGasPpm(), saved.getRecordedAtUtc(), saved.getSource()));
+        Double temperature = request.temperatureC();
+        Double humidity = request.humidityPct();
+        Integer age = request.environmentSampleAgeMs();
+        Instant environmentSampledAt = null;
+        if (temperature != null || humidity != null || age != null) {
+            if (!inRange(temperature, -40, 80) || !inRange(humidity, 0, 100)
+                    || (age != null && (age < 0 || age >= 10_000))) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid environmental sample");
+            }
+            environmentSampledAt = recordedAt.minusMillis(age == null ? 0 : age);
+        }
+        GasReading saved = readings.save(new GasReading(deviceId, request.gasPpm(), recordedAt, "DEVICE",
+                temperature, humidity, environmentSampledAt));
+        return ResponseEntity.status(HttpStatus.CREATED).body(toReadingResponse(saved));
+    }
+
+    private static boolean inRange(Double value, double min, double max) {
+        return value != null && Double.isFinite(value) && value >= min && value <= max;
+    }
+
+    private static ReadingResponse toReadingResponse(GasReading item) {
+        return new ReadingResponse(item.getId(), item.getDeviceId(), item.getGasPpm(), item.getRecordedAtUtc(),
+                item.getSource(), item.getTemperatureC(), item.getHumidityPct(), item.getEnvironmentSampledAtUtc());
     }
 
     @GetMapping("/health")
@@ -101,11 +124,16 @@ public class DashboardController {
             String sensorPodStatus,
             String displayHubStatus,
             Instant lastUpdatedUtc,
+            Double temperatureC,
+            Double humidityPct,
+            Instant environmentSampledAtUtc,
             List<ReadingPoint> history) { }
 
     public record ReadingPoint(int gasPpm, Instant recordedAtUtc) { }
 
-    public record ReadingRequest(String deviceId, Integer gasPpm, Instant recordedAtUtc) { }
+    public record ReadingRequest(String deviceId, Integer gasPpm, Instant recordedAtUtc,
+                                 Double temperatureC, Double humidityPct, Integer environmentSampleAgeMs) { }
 
-    public record ReadingResponse(Long id, String deviceId, int gasPpm, Instant recordedAtUtc, String source) { }
+    public record ReadingResponse(Long id, String deviceId, int gasPpm, Instant recordedAtUtc, String source,
+                                  Double temperatureC, Double humidityPct, Instant environmentSampledAtUtc) { }
 }
