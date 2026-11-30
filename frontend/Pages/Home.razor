@@ -35,7 +35,7 @@
             <div>
                 <div class="eyebrow">DEVICE OVERVIEW</div>
                 <h1>LPG MONITOR</h1>
-                <p class="subtitle">Live sensor dashboard · refreshes every 0.5 seconds</p>
+                <p class="subtitle">Live sensor dashboard · refreshes every @RefreshIntervalSeconds seconds</p>
             </div>
             <div class="header-tools">
                 <span class="connection-pill">
@@ -90,12 +90,8 @@
                 <div class="threshold-row">
                     <div class="range-wrap">
                         <div class="range" aria-hidden="true"><i class="range-marker @(_testMode ? "marker-warning" : "")" style="@GaugeMarkerStyle"></i></div>
-                        <div class="range-caption"><span>0</span><span>Recent range · not calibrated ppm</span><span>@ChartMax.ToString("N0")</span></div>
+                        <div class="range-caption"><span>0</span><span>Recent range · @ReadingUnit</span><span>@ChartMax.ToString("N0")</span></div>
                     </div>
-                </div>
-                <div class="calibration-note" role="note">
-                    <span class="alert-icon">!</span>
-                    <span><strong>Calibration required.</strong> These are raw sensor counts, not gas concentrations. Do not treat them as ppm or safety measurements.</span>
                 </div>
             </article>
 
@@ -179,7 +175,10 @@
                     <text x="565" y="140" class="axis-label">Newest</text>
                 </svg>
 
-                <p class="chart-footnote">@ChartFootnote</p>
+                @if (_snapshot.DemoData)
+                {
+                    <p class="chart-footnote">Demo values are illustrative.</p>
+                }
             </article>
 
             <article class="card activity-card" id="activity">
@@ -200,7 +199,7 @@
                         <span class="activity-icon">⌁</span>
                         <span>
                             <strong>Dashboard refresh</strong>
-                            <small>Checks the API every 0.5 seconds</small>
+                            <small>Checks the API every @RefreshIntervalSeconds seconds</small>
                         </span>
                     </li>
                 </ul>
@@ -220,6 +219,7 @@
 </div>
 
 @code {
+    private const int RefreshIntervalSeconds = 2;
     private DashboardSnapshot _snapshot = DashboardSnapshot.CreateDemo();
     private bool _backendConnected;
     private bool _testMode;
@@ -245,7 +245,7 @@
             ? Math.Max(_snapshot.CurrentReadingPpm, _snapshot.AlertThresholdPpm + 240)
             : _snapshot.CurrentReadingPpm;
 
-    private string ReadingUnit => _snapshot.DemoData ? "sample count" : "raw ADC count";
+    private string ReadingUnit => _testMode || _snapshot.DemoData ? "sample count" : "ADC count";
 
     private string ReadingBadge =>
         _testMode || _snapshot.DemoData ? "SAMPLE READING" : "LIVE DEVICE DATA";
@@ -262,7 +262,7 @@
             ? "Screen simulation only; no hardware alarm was triggered."
             : _snapshot.DemoData
                 ? "No device reading yet; illustrative demo data is shown."
-                : $"Raw MQ-6 sensor count · received {LastUpdateText} · not calibrated in ppm.";
+                : $"MQ-6 sensor count · received {LastUpdateText}.";
 
     private string GaugeLabel =>
         _testMode ? "TEST" : _snapshot.DemoData ? "DEMO" : "LIVE";
@@ -275,13 +275,13 @@
 
     private string BackendStatusMessage =>
         _backendConnected
-            ? "Connected to the Java API. The dashboard checks for new readings every 0.5 seconds."
+            ? $"Connected to the Java API. The dashboard checks for new readings every {RefreshIntervalSeconds} seconds."
             : "API unavailable; illustrative demo data is shown.";
 
     private string SidebarMessage =>
         _snapshot.DemoData
             ? "Waiting for ESP32 readings; illustrative demo values are shown."
-            : "ESP32 readings are arriving. Values are raw sensor counts, not calibrated ppm.";
+            : "ESP32 readings are arriving from the sensor pod.";
 
     private string FooterStatus =>
         _backendConnected
@@ -294,15 +294,10 @@
     private string ChartSubtitle =>
         _snapshot.DemoData
             ? "Illustrative demo values"
-            : "Recent uploaded readings · updates every 0.5 seconds";
+            : $"Recent uploaded readings · refreshes every {RefreshIntervalSeconds} seconds";
 
     private string ChartLegend =>
-        _snapshot.DemoData ? "Demo level" : "Raw ADC count";
-
-    private string ChartFootnote =>
-        _snapshot.DemoData
-            ? "Demo values are illustrative."
-            : "Raw sensor counts are not calibrated gas concentrations or safety measurements.";
+        _snapshot.DemoData ? "Demo level" : "ADC count";
 
     private double ChartMax
     {
@@ -368,7 +363,7 @@
 
     private async Task PollDashboardAsync(CancellationToken cancellationToken)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(500));
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(RefreshIntervalSeconds));
 
         try
         {
