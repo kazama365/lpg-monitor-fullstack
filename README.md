@@ -1,3 +1,8 @@
+
+JAIME ANTONIO MENDINGUARIN
+Precious Jewel Caspe Raguindin
+Dharlene Bawenta Bugarin
+
 # LPG Watch full-stack prototype
 
 This version keeps the dashboard in C# and moves reading storage to a Java API:
